@@ -1,1 +1,1 @@
-"""Emotion-based music player."""
+"""Moodify, an emotion-based music player."""

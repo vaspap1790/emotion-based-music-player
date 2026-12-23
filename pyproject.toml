@@ -1,17 +1,20 @@
 [project]
 name = "emotion-music-player"
 version = "0.1.0"
-description = "Emotion-based music player: facial emotion recognition with pre-trained models"
+description = "Moodify, an emotion-based music player: facial emotion recognition with pre-trained models"
 readme = "README.md"
 authors = [{ name = "Vasileios Papadimitrakopoulos" }]
 requires-python = ">=3.12"
 dependencies = [
+    "gradio>=6.34.0",
     "numpy>=2.5.5",
     "onnxruntime>=1.32.0",
     "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
 ]
 
 [project.scripts]
+emotion-player = "emotion_music_player.app:main"
 emotion-bench = "emotion_music_player.benchmark.cli:main"
 
 [build-system]

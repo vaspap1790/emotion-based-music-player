@@ -1,14 +1,72 @@
-# Emotion-Based Music Player
+<img src="src/emotion_music_player/static/logo.svg" alt="" width="96">
+
+# Moodify, your emotion-based music player
 
 Recognises the emotion on a face and uses it to choose music. Coursework for the
 *Artificial Intelligence* module (MSc Artificial Intelligence), Part 1.
 
-## Setup
+## Start with one click
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12.
+Download or clone the repository, then open its folder and start the file for your system:
+
+| System | File | First time |
+|---|---|---|
+| Windows | double-click `start.bat` | If Windows shows a warning, choose *More info*, then *Run anyway*. |
+| macOS | double-click `start.command` | If macOS blocks it, open *System Settings > Privacy & Security* and choose *Open Anyway*. |
+| Linux | run `./start.sh`, or right-click it and choose *Run as a program* | |
+
+The page opens in your browser. The first start downloads about 500 MB and can take several minutes;
+later starts take seconds. Press *Stop* on the page to end the player and free its port. Closing
+only the browser tab leaves it running.
+
+The script needs no administrator rights. If [uv](https://docs.astral.sh/uv/) is not installed, it
+downloads uv into the `.uv` folder of the project, and uv then installs Python 3.12 and the packages.
+
+## Prerequisites
+
+Nothing has to be installed by hand on most computers.
+
+| Needed | Details |
+|---|---|
+| Operating system | Windows 10 or later, macOS 15 or later on Apple Silicon, or Linux with glibc 2.28 or later (all 64-bit). Intel Macs are not supported, because ONNX Runtime has no package for them. |
+| uv and Python 3.12 | Installed automatically by the script. |
+| Visual C++ Redistributable | Windows only, and usually already there. If the player reports a missing DLL, install it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
+| `curl` or `wget` | Linux only, to download uv. |
+| Disk space | About 1.1 GB. |
+| Internet | For the first start and the music, which comes from YouTube. |
+| Web browser | Any modern one. A webcam is optional, since photos can also be uploaded. |
+
+No graphics card, account or API key is needed.
+
+## Use
+
+Upload a photo or take one with the webcam, allowing camera access if the browser asks. The page
+shows a box, an emotion and a confidence for every face, and suggests matching music. It is
+reachable only from your computer and photos are never uploaded elsewhere. Press *New* to start
+again.
+
+The seven meters show how strongly each emotion was read. The record sleeve takes the colour of the
+main emotion. *Play the music* turns it into a YouTube player inside the page; YouTube is not
+contacted before that. If a video is ever removed, *More like this on YouTube* finds similar music.
+
+If you already use uv, the scripts are equivalent to:
 
 ```bash
-uv sync
+uv run emotion-player   # options: --port 7861, --no-browser, --models-dir models
+```
+
+The recognition function can also be used from Python (images are BGR, as read by OpenCV):
+
+```python
+from pathlib import Path
+
+import cv2
+
+from emotion_music_player.recognition import create_recognizer
+
+recognizer = create_recognizer(Path("models"))
+for face in recognizer.recognize(cv2.imread("examples/surprise.jpg")):
+    print(face.label, face.confidence, face.box)
 ```
 
 ## Model selection benchmark
@@ -34,13 +92,24 @@ its lead may come from familiarity with the data.
 ## Layout
 
 ```
+start.bat, start.command, start.sh   one-click start on Windows, macOS and Linux
 src/emotion_music_player/
   emotions.py        the seven emotions used everywhere
   preprocessing.py   face crop -> network input
+  detection.py       YuNet face detector
   classifier.py      ONNX emotion classifier
+  models.py          the pinned models the player uses
+  recognition.py     photo -> emotion, confidence and box of every face
+  annotation.py      draws boxes and labels
+  playlists.py       emotion -> playlist
+  palette.py         one colour per emotion
+  views.py           results as HTML: meters, record sleeve, table
+  design.py          theme, with its files in static/
+  app.py             web page and stop button
   downloads.py       pinned, checksum-verified downloads
   benchmark/         model selection: candidates, metrics, runner, charts, CLI
 tests/               unit tests (no downloads needed)
+examples/            sample photo
 reports/             results and charts used in the report
 ```
 
@@ -49,7 +118,15 @@ Downloaded models and datasets go to `models/` and `data/`, which are not commit
 ## Development
 
 ```bash
+uv sync                 # also installs the test and benchmark tools
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
+
+## Credits
+
+- Web page: [Gradio](https://www.gradio.app), with its bundled Chakra Petch and IBM Plex Sans fonts.
+- Face detection: [YuNet](https://github.com/opencv/opencv_zoo), OpenCV Zoo.
+- Emotion recognition: [vit-face-expression](https://huggingface.co/trpakov/vit-face-expression).
+- `examples/surprise.jpg`: photo of the author.

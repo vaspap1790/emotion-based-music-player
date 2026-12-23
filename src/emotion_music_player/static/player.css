@@ -1,0 +1,268 @@
+/* A hi-fi front panel (the emotion levels) next to a record sleeve (the music). */
+@font-face {
+  font-family: "Chakra Petch";
+  src: url("static/fonts/ChakraPetch/ChakraPetch-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+}
+
+:root {
+  --ink: #10343a;
+  --panel: #133d44;
+  --panel-text: #e1eae7;
+  --meter-off: #2a555c;
+  --display: "Chakra Petch", "IBM Plex Sans", system-ui, sans-serif;
+  --panel-height: 340px;
+}
+
+.gradio-container h1,
+.gradio-container h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  margin: 0;
+}
+
+.gradio-container p { margin: 0; }
+.gradio-container div.html-container { padding: 0; }
+.gradio-container [data-testid="upload-text"] { color: var(--body-text-color); }
+/* Gradio colours these icons inline, like the label. */
+.gradio-container .icon-button { color: var(--body-text-color) !important; }
+.gradio-container .source-selection button.icon { color: var(--body-text-color); opacity: 0.65; }
+.gradio-container .source-selection button.icon.selected { opacity: 1; }
+
+/* Header */
+.top-row { align-items: center; }
+.masthead { align-items: center; display: flex; gap: 1rem; }
+.masthead img { flex: 0 0 auto; height: 4.5rem; margin: 0; width: 4.5rem; }
+.masthead h1 span { font-size: 0.6em; }
+.masthead h1 { color: inherit; font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.1; }
+.masthead p { font-size: 1rem; line-height: 1.5; margin-top: 0.4rem; }
+#new-photo,
+#stop-player { align-self: center; flex: 0 0 auto; gap: 0.6rem; min-width: 7.5rem; }
+/* A camera, drawn as a mask so that it takes the colour of the text. */
+#new-photo::before {
+  --camera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath fill-rule='evenodd' d='M8 0 6 3H2a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-4l-2-3zm4 5.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zm0 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'/%3E%3C/svg%3E");
+  background: currentcolor;
+  content: "";
+  height: 1em;
+  -webkit-mask: var(--camera) center / contain no-repeat;
+  mask: var(--camera) center / contain no-repeat;
+  width: 1.2em;
+}
+/* The square "stop" sign of music players, in the colour of the text. */
+#stop-player::before { background: currentcolor; content: ""; height: 0.8em; width: 0.8em; }
+
+/* Emotion levels */
+.levels {
+  background: var(--panel);
+  border-radius: 2px;
+  box-sizing: border-box;
+  color: var(--panel-text);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: var(--panel-height);
+  padding: 1.25rem;
+}
+.dark .levels { border: 1px solid #2c5a61; }
+.levels h2 { color: inherit; font-size: 1.1rem; line-height: 1.2; }
+.levels ul {
+  display: grid;
+  flex: 1;
+  gap: 0.6rem;
+  grid-template-columns: repeat(7, 1fr);
+  list-style: none;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+}
+.channel {
+  align-items: center;
+  display: flex;
+  flex-direction: column-reverse;
+  font-size: 0.85rem;
+  gap: 0.45rem;
+  margin: 0;
+  min-width: 0;
+}
+.channel-meter {
+  --segments: repeating-linear-gradient(to top, #000 0 8px, transparent 8px 11px);
+  background: var(--meter-off);
+  flex: 1;
+  -webkit-mask: var(--segments);
+  mask: var(--segments);
+  max-width: 3rem;
+  position: relative;
+  width: 100%;
+}
+.channel-meter::after {
+  animation: rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  background: var(--tone);
+  content: "";
+  inset: 0;
+  position: absolute;
+  transform: scaleY(var(--level));
+  transform-origin: bottom;
+}
+.channel-value { font-variant-numeric: tabular-nums; height: 1.6rem; line-height: 1.6rem; }
+.channel.is-main { font-weight: 600; }
+.channel.is-main .channel-value { color: var(--tone); font-size: 1.15rem; }
+
+/* Record sleeve */
+.sleeve { height: var(--panel-height); overflow: hidden; position: relative; }
+.cover {
+  align-items: flex-start;
+  background: var(--tone);
+  border-radius: 2px;
+  box-shadow: 6px 0 14px rgb(5 25 28 / 35%);
+  box-sizing: border-box;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  height: 100%;
+  padding: 1.5rem;
+  position: relative;
+  width: calc(100% - 8rem);
+}
+.cover p { color: inherit; font-size: 1rem; line-height: 1.45; }
+.cover h2 {
+  color: inherit;
+  font-size: clamp(1.9rem, 3.6vw, 3rem);
+  line-height: 1.02;
+  margin-top: auto;
+}
+.gradio-container button.play {
+  align-items: center;
+  background: var(--ink);
+  border-radius: 2px;
+  color: #f6faf8;
+  cursor: pointer;
+  display: flex;
+  font-weight: 600;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 1rem;
+}
+.gradio-container button.play:hover { background: #1d525b; }
+/* The triangle "play" sign, the partner of the square on the stop button. */
+.play::before {
+  background: currentcolor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  content: "";
+  height: 0.85em;
+  width: 0.75em;
+}
+.record {
+  --size: calc(var(--panel-height) - 1.5rem);
+  animation: slide-out 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle, var(--panel-text) 0 2.5%, var(--tone) 3% 17%, transparent 17.5%),
+    conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 16%) 12%, transparent 16% 58%,
+      rgb(255 255 255 / 16%) 62%, transparent 66%),
+    repeating-radial-gradient(circle, #14282c 0 2px, #223b40 3px 4px);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #4a6a70;
+  position: absolute;
+  right: 0;
+  top: 0.75rem;
+  width: var(--size);
+}
+
+/* The YouTube player takes the place of the sleeve. */
+.sleeve.is-playing > .cover,
+.sleeve.is-playing > .record { display: none; }
+.player { display: flex; flex-direction: column; height: 100%; }
+.player iframe { background: #000; border: 0; flex: 1; min-height: 0; width: 100%; }
+.player-bar {
+  align-items: center;
+  background: var(--tone);
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 600;
+  gap: 0.25rem 1.5rem;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+}
+.gradio-container .player-bar a,
+.gradio-container .player-bar button {
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Nothing to play yet: the record stays inside an uncoloured sleeve. */
+.sleeve.is-empty .record { display: none; }
+.sleeve.is-empty .cover {
+  background: transparent;
+  border: 1px dashed currentcolor;
+  box-shadow: none;
+  color: inherit;
+  justify-content: center;
+  width: 100%;
+}
+.sleeve.is-empty .reading { font-size: 1.15rem; max-width: 24rem; }
+
+/* Faces */
+.faces h2 { color: inherit; font-size: 1.1rem; margin-bottom: 0.5rem; }
+.faces { overflow-x: auto; }
+.faces table { border-collapse: collapse; font-variant-numeric: tabular-nums; width: 100%; }
+.faces th,
+.faces td {
+  border: 0;
+  border-bottom: 1px solid var(--border-color-primary);
+  color: inherit;
+  padding: 0.55rem 1rem 0.55rem 0;
+  text-align: left;
+}
+.faces th { font-weight: 600; }
+.swatch {
+  background: var(--tone);
+  border: 1px solid var(--ink);
+  display: inline-block;
+  height: 0.8em;
+  margin-right: 0.5em;
+  width: 0.8em;
+}
+
+.gradio-container a:focus-visible,
+.gradio-container button:focus-visible { outline: 3px solid #ffa550; outline-offset: 2px; }
+
+@keyframes rise { from { transform: scaleY(0); } }
+@keyframes slide-out { from { transform: translateX(-7.5rem) rotate(-90deg); } }
+
+/* Narrow screens: the meters lie down so that every name stays readable. */
+@media (max-width: 640px) {
+  .gradio-container .stacking-row { align-items: stretch; flex-direction: column; }
+  .gradio-container .stacking-row > * { width: 100%; }
+  .masthead { align-items: flex-start; }
+  .masthead img { height: 3.5rem; width: 3.5rem; }
+  .masthead h1 span { display: block; margin-top: 0.3rem; }
+  #new-photo,
+  #stop-player { align-self: flex-start; }
+  .levels { height: auto; }
+  .levels ul { gap: 0.7rem; grid-template-columns: 1fr; }
+  .channel { flex-direction: row; }
+  .channel-name { flex: 0 0 4.5rem; }
+  .channel-meter {
+    --segments: repeating-linear-gradient(to right, #000 0 8px, transparent 8px 11px);
+    height: 1rem;
+    max-width: none;
+  }
+  .channel-meter::after {
+    animation-name: rise-sideways;
+    transform: scaleX(var(--level));
+    transform-origin: left;
+  }
+  .channel-value { flex: 0 0 3rem; text-align: right; }
+  .cover { width: calc(100% - 4rem); }
+}
+@keyframes rise-sideways { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-meter::after,
+  .record { animation: none; }
+}
