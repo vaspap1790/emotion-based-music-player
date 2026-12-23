@@ -1,0 +1,59 @@
+[project]
+name = "emotion-music-player"
+version = "0.1.0"
+description = "Emotion-based music player: facial emotion recognition with pre-trained models"
+readme = "README.md"
+authors = [{ name = "Vasileios Papadimitrakopoulos" }]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=5.1.0.95",
+]
+
+[project.scripts]
+emotion-bench = "emotion_music_player.benchmark.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.8,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+benchmark = [
+    "matplotlib>=3.11.2",
+    "psutil>=7.2.2",
+    "pyarrow>=27.0.0",
+    "scikit-learn>=1.10.0",
+]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+default-groups = ["dev", "benchmark"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "S", "D1", "SIM", "PTH", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "D"]
+"src/emotion_music_player/benchmark/plots.py" = ["E402"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow.*", "sklearn.*", "onnxruntime.*", "psutil.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=emotion_music_player --cov-report=term-missing"

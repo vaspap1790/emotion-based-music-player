@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+dist/
+
+# Downloaded model weights and datasets (see `emotion-bench download`)
+models/
+data/
+
+.DS_Store
