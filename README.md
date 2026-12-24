@@ -1,6 +1,8 @@
 <img src="src/emotion_music_player/static/logo.svg" alt="" width="96">
 
-# Moodify, your emotion-based music player
+# Moodify
+
+Your emotion-based music player.
 
 Recognises the emotion on a face and uses it to choose music. Coursework for the
 *Artificial Intelligence* module (MSc Artificial Intelligence), Part 1.
@@ -48,6 +50,14 @@ again.
 The seven meters show how strongly each emotion was read. The record sleeve takes the colour of the
 main emotion. *Play the music* turns it into a YouTube player inside the page; YouTube is not
 contacted before that. If a video is ever removed, *More like this on YouTube* finds similar music.
+
+The *Session* tab follows one person over time. Press *Record*: the webcam is read once a second, and
+every emotion gets its own track with its share of the readings. *Save readings* writes the numbers,
+never the pictures, to the `sessions` folder. To draw the chart of the report from them:
+
+```bash
+uv run emotion-eval session sessions/<file>.csv   # writes to reports/emotion_distribution
+```
 
 If you already use uv, the scripts are equivalent to:
 
@@ -123,6 +133,7 @@ src/emotion_music_player/
   models.py          the pinned models the player uses
   recognition.py     photo -> emotion, confidence and box of every face
   annotation.py      draws boxes and labels
+  session.py         emotions of one person over time
   playlists.py       emotion -> playlist
   palette.py         one colour per emotion
   views.py           results as HTML: meters, record sleeve, table

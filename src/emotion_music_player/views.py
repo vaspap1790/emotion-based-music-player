@@ -8,13 +8,14 @@ from emotion_music_player.emotions import EMOTIONS, Emotion
 from emotion_music_player.palette import EMOTION_COLOURS
 from emotion_music_player.playlists import MusicChoice, Playlist
 from emotion_music_player.recognition import FaceEmotion
+from emotion_music_player.session import Session
 
 HEADER = f"""
 <header class="masthead">
   <img src="{logo_url()}" alt="" width="72" height="72">
   <div>
-    <h1>{BRAND}, <span>your emotion-based music player</span></h1>
-    <p>Show it a face and it picks the music. Your photo stays on this computer.</p>
+    <h1>{BRAND}</h1>
+    <p>Your emotion-based music player</p>
   </div>
 </header>
 """
@@ -103,6 +104,56 @@ def render_notice(message: str) -> str:
   <div class="record" aria-hidden="true"></div>
   <div class="cover"><p class="reading" role="status">{escape(message)}</p></div>
 </div>
+"""
+
+
+def describe_session(session: Session) -> str:
+    """Say in words what the session shows."""
+    if not session.moments:
+        return "Start the camera to follow your expression. Pictures are never saved."
+    ranked = sorted(session.shares.items(), key=lambda item: item[1], reverse=True)
+    (first, first_share), (second, second_share) = ranked[:2]
+    if not first_share:
+        return "No clear emotion yet. Try more light, with the face turned to the camera."
+    sentence = f"You looked {LOOKS[first]} most often ({first_share:.0%})"
+    if second_share:
+        sentence += f", then {LOOKS[second]} ({second_share:.0%})"
+    times = "once" if session.changes == 1 else f"{session.changes} times"
+    changes = f"Your expression changed {times}." if session.changes else "It never changed."
+    unclear = f" Unclear readings left out: {session.unclear}." if session.unclear else ""
+    return f"{sentence}. {changes}{unclear}"
+
+
+def _share_text(share: float, count: int) -> str:
+    return f"{share:.0%} ({count})" if count else ""
+
+
+def render_session(session: Session) -> str:
+    """Draw one track per emotion over time, with its share of the readings beside it."""
+    duration = max(session.duration, 1.0)
+    notes = {emotion: "" for emotion in EMOTIONS}
+    for stretch in session.stretches():
+        left = stretch.start / duration * 100
+        width = (stretch.end - stretch.start) / duration * 100
+        notes[stretch.emotion] += f'<i style="left: {left:.2f}%; width: {width:.2f}%"></i>'
+    shares, counts = session.shares, session.counts
+    tracks = "".join(
+        f"""
+<li style="--tone: {EMOTION_COLOURS[emotion]}">
+  <span>{emotion.value}</span>
+  <span class="track" aria-hidden="true">{notes[emotion]}</span>
+  <span class="count">{_share_text(shares[emotion], counts[emotion])}</span>
+</li>"""
+        for emotion in EMOTIONS
+    )
+    minutes, seconds = divmod(round(session.duration), 60)
+    return f"""
+<section class="session">
+  <h2>Your expression over time</h2>
+  <p>{escape(describe_session(session))}</p>
+  <ul>{tracks}</ul>
+  <div class="time" aria-hidden="true"><span>0:00</span><span>{minutes}:{seconds:02d}</span></div>
+</section>
 """
 
 

@@ -5,6 +5,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -19,12 +20,14 @@ from emotion_music_player.downloads import DownloadError
 from emotion_music_player.playlists import choose_music
 from emotion_music_player.preprocessing import Image, validate_image
 from emotion_music_player.recognition import EmotionRecognizer, create_recognizer
+from emotion_music_player.session import Session, save_session
 from emotion_music_player.views import (
     HEADER,
     render_faces,
     render_levels,
     render_music,
     render_notice,
+    render_session,
 )
 
 logger = logging.getLogger(__name__)
@@ -34,9 +37,12 @@ MAX_UPLOAD = "15mb"
 IMAGE_HEIGHT = 380
 STOP_DELAY = 0.5
 """Seconds for the page to receive the answer to its stop request."""
-NO_PHOTO = "Add a photo or take one with the webcam."
+NO_PHOTO = "Add a photo or take one with the webcam. It stays on this computer."
 NO_FACE = "No face found. Try a brighter photo with the face turned to the camera."
 UNREADABLE = "This file cannot be read as a photo. Please try a JPG or PNG."
+READING_INTERVAL = 1.0
+"""Seconds between two readings of a session."""
+SESSIONS_DIR = Path("sessions")
 FAILED = "Something went wrong while analysing the photo. Please try another one."
 
 
@@ -71,6 +77,13 @@ def explain(message: str, photo: Image | None = None) -> PageResult:
     return PageResult(photo, render_levels(), render_notice(message), "")
 
 
+def to_bgr_photo(photo: Image) -> Image:
+    """Convert the RGB image of the page to the BGR order the models expect."""
+    validate_image(photo)
+    image: Image = cv2.cvtColor(photo, cv2.COLOR_RGB2BGR).astype("uint8", copy=False)
+    return image
+
+
 def analyse(recognizer: EmotionRecognizer, photo: Image | None) -> PageResult:
     """Recognise the emotions in an RGB photo and prepare everything the page shows."""
     if photo is None:
@@ -78,8 +91,7 @@ def analyse(recognizer: EmotionRecognizer, photo: Image | None) -> PageResult:
     if photo.size == 0:
         return explain(UNREADABLE)
     try:
-        validate_image(photo)
-        image: Image = cv2.cvtColor(photo, cv2.COLOR_RGB2BGR).astype("uint8", copy=False)
+        image = to_bgr_photo(photo)
         faces = recognizer.recognize(image)
         annotated: Image = cv2.cvtColor(annotate(image, faces), cv2.COLOR_BGR2RGB).astype(
             "uint8", copy=False
@@ -99,9 +111,78 @@ def analyse(recognizer: EmotionRecognizer, photo: Image | None) -> PageResult:
     )
 
 
+def follow(
+    recognizer: EmotionRecognizer, session: Session, frame: Image | None, now: float
+) -> Session:
+    """Add the emotion of a webcam frame to the session. A bad frame changes nothing."""
+    if frame is None or frame.size == 0 or session.is_full:
+        return session
+    try:
+        return session.observe(recognizer.recognize(to_bgr_photo(frame)), now)
+    except (RuntimeError, ValueError, cv2.error):
+        logger.exception("A webcam frame could not be read")
+        return session
+
+
+def save(session: Session, directory: Path = SESSIONS_DIR) -> str:
+    """Save the readings and return a message for the user."""
+    if not session.moments:
+        return "There is nothing to save yet. Start the camera first."
+    path = directory / f"session-{datetime.now():%Y%m%d-%H%M%S}.csv"
+    try:
+        save_session(session, path)
+    except OSError:
+        logger.exception("The session could not be saved")
+        return "The session could not be saved. Is the disk full or the folder read-only?"
+    return f"Saved the readings, without any picture, to {path}"
+
+
 def styled_html(value: str = "") -> gr.HTML:
     """Create an HTML block that only our own stylesheet formats."""
     return gr.HTML(value, apply_default_css=False)
+
+
+def _build_session(recognizer: EmotionRecognizer) -> None:
+    """Lay out the session tab: the live camera, the tracks and the buttons."""
+
+    def on_frame(frame: Image | None, session: Session) -> tuple[Session, str]:
+        session = follow(recognizer, session, frame, time.monotonic())
+        return session, render_session(session)
+
+    def on_clear() -> tuple[Session, str]:
+        return Session(), render_session(Session())
+
+    def on_save(session: Session) -> None:
+        gr.Info(save(session))
+
+    session = gr.State(Session())
+    with gr.Row(elem_classes="stacking-row"):
+        with gr.Column(scale=2):
+            camera = gr.Image(
+                label="Camera",
+                sources=["webcam"],
+                streaming=True,
+                type="numpy",
+                height=IMAGE_HEIGHT,
+                buttons=[],
+            )
+            with gr.Row():
+                save_button = gr.Button("Save readings", variant="primary")
+                clear_button = gr.Button("Start over")
+        with gr.Column(scale=3):
+            tracks = styled_html(render_session(Session()))
+    camera.stream(
+        on_frame,
+        inputs=[camera, session],
+        outputs=[session, tracks],
+        stream_every=READING_INTERVAL,
+        time_limit=None,
+        concurrency_limit=1,
+        show_progress="hidden",
+        api_visibility="private",
+    )
+    clear_button.click(on_clear, outputs=[session, tracks], api_visibility="private")
+    save_button.click(on_save, inputs=session, api_visibility="private")
 
 
 def build_page(recognizer: EmotionRecognizer, on_stop: Callable[[], None]) -> gr.Blocks:
@@ -122,23 +203,30 @@ def build_page(recognizer: EmotionRecognizer, on_stop: Callable[[], None]) -> gr
                 "New", elem_id="new-photo", variant="primary", scale=0, visible=False
             )
             stop = gr.Button("Stop", elem_id="stop-player", scale=0)
-        with gr.Row():
-            photo = gr.Image(
-                label="Your photo", sources=["upload", "webcam"], type="numpy", height=IMAGE_HEIGHT
-            )
-            # Replaced on the object: a gr.Image subclass makes Gradio write a stub file here.
-            vars(photo)["preprocess"] = tolerate_unreadable(photo.preprocess)
-            # Named buttons leave out Gradio's "share", which would send the photo elsewhere.
-            annotated = gr.Image(
-                label="Recognised emotions",
-                interactive=False,
-                height=IMAGE_HEIGHT,
-                buttons=["download", "fullscreen"],
-            )
-        with gr.Row(elem_classes="stacking-row"):
-            levels = styled_html(render_levels())
-            music = styled_html(render_notice(NO_PHOTO))
-        faces = styled_html()
+        with gr.Tabs():
+            with gr.Tab("Photo") as photo_tab:
+                with gr.Row():
+                    photo = gr.Image(
+                        label="Your photo",
+                        sources=["upload", "webcam"],
+                        type="numpy",
+                        height=IMAGE_HEIGHT,
+                    )
+                    # Replaced on the object: subclassing gr.Image makes Gradio write a stub.
+                    vars(photo)["preprocess"] = tolerate_unreadable(photo.preprocess)
+                    # Named buttons leave out "share", which would send the photo elsewhere.
+                    annotated = gr.Image(
+                        label="Recognised emotions",
+                        interactive=False,
+                        height=IMAGE_HEIGHT,
+                        buttons=["download", "fullscreen"],
+                    )
+                with gr.Row(elem_classes="stacking-row"):
+                    levels = styled_html(render_levels())
+                    music = styled_html(render_notice(NO_PHOTO))
+                faces = styled_html()
+            with gr.Tab("Session") as session_tab:
+                _build_session(recognizer)
         photo.change(
             on_photo,
             inputs=photo,
@@ -146,6 +234,15 @@ def build_page(recognizer: EmotionRecognizer, on_stop: Callable[[], None]) -> gr
             api_visibility="private",
         )
         new_photo.click(clear_photo, outputs=photo, api_visibility="private")
+        session_tab.select(
+            lambda: gr.update(visible=False), outputs=new_photo, api_visibility="private"
+        )
+        photo_tab.select(
+            lambda photo: gr.update(visible=photo is not None),
+            inputs=photo,
+            outputs=new_photo,
+            api_visibility="private",
+        )
         stop.click(on_stop, js=design.stop_script(), api_visibility="private")
     return page
 

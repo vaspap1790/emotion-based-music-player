@@ -33,7 +33,6 @@
 .top-row { align-items: center; }
 .masthead { align-items: center; display: flex; gap: 1rem; }
 .masthead img { flex: 0 0 auto; height: 4.5rem; margin: 0; width: 4.5rem; }
-.masthead h1 span { font-size: 0.6em; }
 .masthead h1 { color: inherit; font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.1; }
 .masthead p { font-size: 1rem; line-height: 1.5; margin-top: 0.4rem; }
 #new-photo,
@@ -50,6 +49,15 @@
 }
 /* The square "stop" sign of music players, in the colour of the text. */
 #stop-player::before { background: currentcolor; content: ""; height: 0.8em; width: 0.8em; }
+
+/* Tabs. Gradio paints the open tab in its accent colour, which is invisible on the dark page. */
+.gradio-container button[role="tab"] { color: var(--body-text-color); font-size: 1rem; opacity: 0.7; }
+.gradio-container button[role="tab"]:hover { opacity: 1; }
+.gradio-container button[role="tab"][aria-selected="true"] { font-weight: 600; opacity: 1; }
+.gradio-container button[role="tab"][aria-selected="true"]::after {
+  background: #ffa550;
+  height: 3px;
+}
 
 /* Emotion levels */
 .levels {
@@ -206,6 +214,37 @@
 }
 .sleeve.is-empty .reading { font-size: 1.15rem; max-width: 24rem; }
 
+/* Session: one track per emotion, like a music sequencer */
+.session {
+  background: var(--panel);
+  border-radius: 2px;
+  box-sizing: border-box;
+  color: var(--panel-text);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-height: 380px;
+  padding: 1.25rem;
+}
+.dark .session { border: 1px solid #2c5a61; }
+.session h2 { color: inherit; font-size: 1.1rem; line-height: 1.2; }
+.session p { color: inherit; font-size: 0.95rem; line-height: 1.45; min-height: 2.9em; }
+.session ul { display: grid; flex: 1; gap: 0.4rem; list-style: none; margin: 0; padding: 0; }
+.session li,
+.session .time {
+  align-items: center;
+  display: grid;
+  font-size: 0.85rem;
+  gap: 0.75rem;
+  grid-template-columns: 3.75rem 1fr 4.75rem;
+  margin: 0;
+}
+.track { background: var(--meter-off); height: 100%; min-height: 1.5rem; position: relative; }
+.track i { background: var(--tone); bottom: 0; min-width: 2px; position: absolute; top: 0; }
+.count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time span { grid-column: 2; grid-row: 1; }
+.time span:last-child { text-align: right; }
+
 /* Faces */
 .faces h2 { color: inherit; font-size: 1.1rem; margin-bottom: 0.5rem; }
 .faces { overflow-x: auto; }
@@ -240,7 +279,6 @@
   .gradio-container .stacking-row > * { width: 100%; }
   .masthead { align-items: flex-start; }
   .masthead img { height: 3.5rem; width: 3.5rem; }
-  .masthead h1 span { display: block; margin-top: 0.3rem; }
   #new-photo,
   #stop-player { align-self: flex-start; }
   .levels { height: auto; }
@@ -258,6 +296,8 @@
     transform-origin: left;
   }
   .channel-value { flex: 0 0 3rem; text-align: right; }
+  .session li,
+  .session .time { gap: 0.5rem; }
   .cover { width: calc(100% - 4rem); }
 }
 @keyframes rise-sideways { from { transform: scaleX(0); } }

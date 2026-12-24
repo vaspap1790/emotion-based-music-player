@@ -1,4 +1,4 @@
-"""Command line entry point: ``emotion-eval {download,run,plot,photos,clean}``."""
+"""Command line entry point: ``emotion-eval {download,run,plot,photos,session,clean}``."""
 
 import argparse
 import json
@@ -14,7 +14,12 @@ from emotion_music_player.benchmark.runner import default_workers
 from emotion_music_player.downloads import DownloadError
 from emotion_music_player.evaluation.datasets import LABEL_FILES, clip_directory, download
 from emotion_music_player.evaluation.photos import evaluate_photos, save_annotated
-from emotion_music_player.evaluation.plots import plot_conditions, plot_confusion, plot_photos
+from emotion_music_player.evaluation.plots import (
+    plot_conditions,
+    plot_confusion,
+    plot_photos,
+    plot_session,
+)
 from emotion_music_player.evaluation.runner import (
     load_clip_records,
     load_face_records,
@@ -23,6 +28,8 @@ from emotion_music_player.evaluation.runner import (
 )
 from emotion_music_player.evaluation.summary import confusion, summarise_clips, summarise_faces
 from emotion_music_player.recognition import create_recognizer
+from emotion_music_player.session import load_session
+from emotion_music_player.views import describe_session
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +83,17 @@ def photos(models_dir: Path, photos_dir: Path, output_dir: Path) -> None:
         logger.info("%-20s %s (%s)", result.name, seen or "no face", verdict)
 
 
+def session(path: Path, output_dir: Path) -> None:
+    """Draw the chart of a session saved in the player."""
+    readings = load_session(path)
+    if not readings.moments:
+        raise ValueError(f"{path.name} has no readings")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    plot_session(readings, output_dir / "session.png")
+    shutil.copyfile(path, output_dir / "session.csv")
+    logger.info("%s", describe_session(readings))
+
+
 def clean(data_dir: Path) -> None:
     """Delete the downloaded faces, clips and labels, but no other file."""
     for remote in (FER2013_TEST, *LABEL_FILES):
@@ -96,6 +114,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("plot", help="redo the summary and charts from saved predictions")
     photos_parser = commands.add_parser("photos", help="annotate the example photos")
     photos_parser.add_argument("--photos-dir", type=Path, default=Path("examples/evaluation"))
+    session_parser = commands.add_parser("session", help="draw the chart of a saved session")
+    session_parser.add_argument("file", type=Path)
+    session_parser.add_argument(
+        "--output-dir", type=Path, default=Path("reports/emotion_distribution")
+    )
     commands.add_parser("clean", help="delete the downloaded test data")
     return parser
 
@@ -114,6 +137,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 summarise(options.output_dir)
             case "photos":
                 photos(options.models_dir, options.photos_dir, options.output_dir)
+            case "session":
+                session(options.file, options.output_dir)
             case "clean":
                 clean(options.data_dir)
     except (DownloadError, OSError, ValueError) as error:

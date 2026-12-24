@@ -7,12 +7,15 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.colors import to_rgb
 
 from emotion_music_player.benchmark.plots import COLOURS, DPI, GRID, INK, SECONDARY_INK, style
 from emotion_music_player.emotions import EMOTIONS
 from emotion_music_player.evaluation.photos import PhotoResult
 from emotion_music_player.evaluation.summary import NO_FACE, Accuracy
+from emotion_music_player.palette import EMOTION_COLOURS
 from emotion_music_player.preprocessing import Image
+from emotion_music_player.session import Session
 
 PLAYER_COLOUR, PEOPLE_COLOUR = COLOURS[0], COLOURS[1]
 RIGHT_COLOUR, WRONG_COLOUR = "#00775f", "#b3261e"
@@ -138,3 +141,40 @@ def plot_photos(results: Sequence[PhotoResult], output: Path) -> None:
         )  # fmt: skip
     figure.savefig(output, dpi=DPI)
     plt.close(figure)
+
+
+def plot_session(session: Session, output: Path) -> None:
+    """One track per emotion over time, next to the number of readings of each emotion."""
+    figure, (tracks, totals) = plt.subplots(
+        1, 2, figsize=(8.4, 3.3), sharey=True, width_ratios=(3, 1), layout="constrained"
+    )
+    rows = np.arange(len(EMOTIONS))
+    for row, emotion in zip(rows, EMOTIONS, strict=True):
+        bars = [(s.start, s.end - s.start) for s in session.stretches() if s.emotion is emotion]
+        colour = _on_paper(EMOTION_COLOURS[emotion])
+        tracks.broken_barh(bars, (row - 0.36, 0.72), facecolors=colour)
+        count, share = session.counts[emotion], session.shares[emotion]
+        totals.barh(row, count, height=0.72, color=colour)
+        totals.annotate(
+            f"{count} ({share:.0%})", (count, row), xytext=(4, 0), textcoords="offset points",
+            va="center", fontsize=8.5, color=INK,
+        )  # fmt: skip
+    tracks.set_yticks(rows, [emotion.value.capitalize() for emotion in EMOTIONS])
+    tracks.set_ylim(len(EMOTIONS) - 0.5, -0.5)
+    tracks.set_xlim(0, max(session.duration, 1.0))
+    tracks.set_xlabel("Time (seconds)")
+    tracks.set_title("Emotion over time", color=INK, fontsize=10)
+    tracks.grid(axis="x", color=GRID, linewidth=0.8)
+    totals.set_xlim(0, max(1, *session.counts.values()) * 1.6)
+    totals.set_xlabel("Readings")
+    totals.set_title("Total", color=INK, fontsize=10)
+    for axes in (tracks, totals):
+        style(axes)
+    tracks.tick_params(axis="y", colors=INK)
+    figure.savefig(output, dpi=DPI)
+    plt.close(figure)
+
+
+def _on_paper(colour: str) -> tuple[float, ...]:
+    """Darken a colour made for the dark panel of the page, so that it shows on white."""
+    return tuple(part * 0.8 for part in to_rgb(colour))
