@@ -7,44 +7,24 @@ from urllib.parse import parse_qs, urlsplit
 import gradio as gr
 import numpy as np
 import pytest
+from fakes import FakeRecognizer, face
 from gradio.data_classes import ImageData
 
 from emotion_music_player import app, design, views
 from emotion_music_player.annotation import annotate
-from emotion_music_player.app import (
+from emotion_music_player.app import wait_for_stop
+from emotion_music_player.emotions import EMOTIONS, Emotion
+from emotion_music_player.handlers import (
     FAILED,
     NO_FACE,
     NO_PHOTO,
     UNREADABLE,
     analyse,
-    build_page,
     tolerate_unreadable,
-    wait_for_stop,
 )
-from emotion_music_player.classifier import EmotionPrediction
-from emotion_music_player.detection import BoundingBox
-from emotion_music_player.emotions import EMOTIONS, Emotion
+from emotion_music_player.page import build_page
 from emotion_music_player.palette import EMOTION_COLOURS, to_bgr
 from emotion_music_player.playlists import PLAYLISTS, choose_music
-from emotion_music_player.recognition import EmotionRecognizer, FaceEmotion
-
-
-def face(emotion: Emotion, confidence: float = 0.7, side: int = 20, x: int = 5) -> FaceEmotion:
-    rest = (1 - confidence) / 6
-    scores = {e: confidence if e is emotion else rest for e in EMOTIONS}
-    return FaceEmotion(BoundingBox(x, 5, side, side), EmotionPrediction(scores))
-
-
-class FakeRecognizer(EmotionRecognizer):
-    def __init__(self, faces: tuple[FaceEmotion, ...] = (), error: Exception | None = None) -> None:
-        self.faces = faces
-        self.error = error
-
-    def recognize(self, image: np.ndarray) -> tuple[FaceEmotion, ...]:
-        if self.error:
-            raise self.error
-        return self.faces
-
 
 PHOTO = np.full((100, 120, 3), 30, dtype=np.uint8)
 

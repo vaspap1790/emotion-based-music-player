@@ -3,6 +3,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from fakes import prediction
 
 from emotion_music_player.classifier import OnnxEmotionClassifier, softmax
 from emotion_music_player.emotions import EMOTIONS, Emotion
@@ -56,3 +57,8 @@ def test_rejects_unexpected_number_of_scores() -> None:
 
 def test_softmax_handles_large_values() -> None:
     assert softmax(np.array([1000.0, 1000.0])) == pytest.approx([0.5, 0.5])
+
+
+def test_unsure_predictions_have_no_clear_label() -> None:
+    assert prediction(Emotion.SAD, 0.4).clear_label() is Emotion.SAD
+    assert prediction(Emotion.SAD, 0.39).clear_label() is None

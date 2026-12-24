@@ -26,7 +26,12 @@ from emotion_music_player.evaluation.runner import (
     run,
     save_records,
 )
-from emotion_music_player.evaluation.summary import confusion, summarise_clips, summarise_faces
+from emotion_music_player.evaluation.summary import (
+    compare_faces,
+    confusion,
+    summarise_clips,
+    summarise_faces,
+)
 from emotion_music_player.recognition import create_recognizer
 from emotion_music_player.session import load_session
 from emotion_music_player.views import describe_session
@@ -50,11 +55,13 @@ def evaluate(models_dir: Path, data_dir: Path, output_dir: Path, workers: int) -
 
 def summarise(output_dir: Path) -> None:
     """Compute the accuracies and draw the charts from the saved predictions."""
-    faces = summarise_faces(load_face_records(output_dir / FACES_FILENAME))
+    face_records = load_face_records(output_dir / FACES_FILENAME)
+    faces, gaps = summarise_faces(face_records), compare_faces(face_records)
     clip_records = load_clip_records(output_dir / CLIPS_FILENAME)
     clips, mistakes = summarise_clips(clip_records), confusion(clip_records)
     summary = {
         "faces": {name: asdict(value) for name, value in faces.items()},
+        "faces, same mix of emotions": {name: asdict(gap) for name, gap in gaps.items()},
         "clips": {
             group: {name: asdict(value) for name, value in values.items()}
             for group, values in clips.items()
@@ -67,6 +74,8 @@ def summarise(output_dir: Path) -> None:
     plot_confusion(mistakes, output_dir / "confusion.png")
     for name, value in faces.items():
         logger.info("%-26s %.1f%% of %d faces", name, value.value * 100, value.count)
+    for name, gap in gaps.items():
+        logger.info("%s: %+.1f points", name, gap.value * 100)
     for group, values in clips.items():
         for name, value in values.items():
             logger.info("%-26s %.1f%%", f"{group}: {name}", value.value * 100)

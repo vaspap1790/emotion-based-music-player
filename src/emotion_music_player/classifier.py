@@ -12,6 +12,9 @@ from numpy.typing import NDArray
 from emotion_music_player.emotions import EMOTIONS, Emotion
 from emotion_music_player.preprocessing import Image, Preprocessor
 
+MIN_CONFIDENCE = 0.4
+"""Below this the emotion is treated as unknown. A starting value, not a tuned one."""
+
 
 @dataclass(frozen=True, slots=True)
 class EmotionPrediction:
@@ -28,6 +31,10 @@ class EmotionPrediction:
     def confidence(self) -> float:
         """The probability of the most likely emotion."""
         return self.scores[self.label]
+
+    def clear_label(self, min_confidence: float = MIN_CONFIDENCE) -> Emotion | None:
+        """The most likely emotion, or ``None`` when it is too uncertain to act on."""
+        return self.label if self.confidence >= min_confidence else None
 
 
 class EmotionClassifier(Protocol):

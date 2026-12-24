@@ -1,16 +1,28 @@
 """Turn single predictions into the accuracies shown in the report."""
 
+from collections import Counter
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
+from emotion_music_player.emotions import Emotion
 from emotion_music_player.evaluation.datasets import CLIP_EMOTIONS, Intensity
 from emotion_music_player.evaluation.runner import ClipRecord, FaceRecord
 
 RESAMPLES = 2000
 SEED = 0
 NO_FACE = "no face"
+
+CLEAR = "uncovered, facing camera"
+BRIGHT, DARK = "brightest quarter", "darkest quarter"
+COMPARISONS = (
+    (CLEAR, "partly covered"),
+    (CLEAR, "turned 30° or more"),
+    (CLEAR, "turned 45° or more"),
+    (BRIGHT, DARK),
+)
 
 AGE_GROUPS: Mapping[str, Callable[[int], bool]] = {
     "20-29": lambda age: age < 30,
@@ -49,22 +61,71 @@ def accuracy(scores: Sequence[float], people: Sequence[Hashable] | None = None) 
     return Accuracy(len(scores), float(np.mean(scores)), float(low), float(high))
 
 
-def summarise_faces(records: Sequence[FaceRecord]) -> dict[str, Accuracy]:
-    """Compare FER2013 faces seen under different conditions."""
+@dataclass(frozen=True, slots=True)
+class Gap:
+    """How much more accurate one group is than another, with its 95% confidence interval."""
+
+    value: float
+    low: float
+    high: float
+
+
+def _face_groups(records: Sequence[FaceRecord]) -> dict[str, list[FaceRecord]]:
     dark, bright = np.percentile([record.brightness for record in records], [25, 75])
-    groups: dict[str, Callable[[FaceRecord], bool]] = {
+    belongs: dict[str, Callable[[FaceRecord], bool]] = {
         "all": lambda r: True,
-        "uncovered, facing camera": lambda r: not (r.covered or r.turned_30 or r.turned_45),
+        CLEAR: lambda r: not (r.covered or r.turned_30 or r.turned_45),
         "partly covered": lambda r: r.covered,
         "turned 30° or more": lambda r: r.turned_30,
         "turned 45° or more": lambda r: r.turned_45,
-        "brightest quarter": lambda r: r.brightness >= bright,
-        "darkest quarter": lambda r: r.brightness <= dark,
+        BRIGHT: lambda r: r.brightness >= bright,
+        DARK: lambda r: r.brightness <= dark,
     }
+    return {name: [r for r in records if fits(r)] for name, fits in belongs.items()}
+
+
+def summarise_faces(records: Sequence[FaceRecord]) -> dict[str, Accuracy]:
+    """Compare FER2013 faces seen under different conditions."""
     return {
-        name: accuracy([float(r.predicted is r.truth) for r in records if belongs(r)])
-        for name, belongs in groups.items()
+        name: accuracy([float(r.predicted is r.truth) for r in group])
+        for name, group in _face_groups(records).items()
     }
+
+
+def _with_common_mix(
+    group: Sequence[FaceRecord], mix: Mapping[Emotion, float], generator: np.random.Generator
+) -> tuple[float, NDArray[np.float64]]:
+    """Return the accuracy the group would have with the given emotions, and its resamples."""
+    value, resampled = 0.0, np.zeros(RESAMPLES)
+    for emotion, weight in mix.items():
+        right = [r.predicted is emotion for r in group if r.truth is emotion]
+        if not right:
+            raise ValueError(f"The group has no {emotion.value} face")
+        share = sum(right) / len(right)
+        value += weight * share
+        resampled += weight * generator.binomial(len(right), share, RESAMPLES) / len(right)
+    return value, resampled
+
+
+def compare_faces(records: Sequence[FaceRecord]) -> dict[str, Gap]:
+    """Compare conditions as if every group showed the same mix of emotions.
+
+    Bright faces are surprised more often than dark ones, and surprise is easy to read. A plain
+    comparison would therefore blame the light for a difference that the emotions cause.
+    """
+    counts = Counter(record.truth for record in records)
+    mix = {emotion: count / len(records) for emotion, count in counts.items()}
+    generator = np.random.default_rng(SEED)
+    results = {
+        name: _with_common_mix(group, mix, generator)
+        for name, group in _face_groups(records).items()
+    }
+    gaps = {}
+    for better, worse in COMPARISONS:
+        (value, resampled), (other_value, other_resampled) = results[better], results[worse]
+        low, high = np.percentile(resampled - other_resampled, [2.5, 97.5])
+        gaps[f"{better} - {worse}"] = Gap(value - other_value, float(low), float(high))
+    return gaps
 
 
 def _clip_accuracy(records: Sequence[ClipRecord], score: Callable[[ClipRecord], float]) -> Accuracy:

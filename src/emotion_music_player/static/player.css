@@ -67,6 +67,7 @@
   color: var(--panel-text);
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   gap: 1rem;
   height: var(--panel-height);
   padding: 1.25rem;
@@ -113,6 +114,9 @@
 }
 .channel-value { font-variant-numeric: tabular-nums; height: 1.6rem; line-height: 1.6rem; }
 .channel.is-main { font-weight: 600; }
+@container (max-width: 24rem) {
+  .channel { font-size: 0.7rem; }
+}
 .channel.is-main .channel-value { color: var(--tone); font-size: 1.15rem; }
 
 /* Record sleeve */

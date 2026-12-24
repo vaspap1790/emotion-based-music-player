@@ -4,11 +4,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
+from emotion_music_player.classifier import MIN_CONFIDENCE
 from emotion_music_player.emotions import Emotion
 from emotion_music_player.recognition import FaceEmotion
-
-MIN_CONFIDENCE = 0.4
-"""Below this the emotion is treated as unknown. A starting value, not a tuned one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +74,6 @@ def choose_music(
     if not faces:
         return None
     main_face = max(faces, key=lambda face: face.box.area)
-    is_uncertain = main_face.confidence < min_confidence
-    emotion = Emotion.NEUTRAL if is_uncertain else main_face.label
-    return MusicChoice(emotion, playlists[emotion], is_uncertain)
+    clear = main_face.prediction.clear_label(min_confidence)
+    emotion = clear or Emotion.NEUTRAL
+    return MusicChoice(emotion, playlists[emotion], is_uncertain=clear is None)

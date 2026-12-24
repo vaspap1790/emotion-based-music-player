@@ -3,13 +3,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
+from fakes import FakeRecognizer, face
 
-from emotion_music_player import app
-from emotion_music_player.classifier import EmotionPrediction
-from emotion_music_player.detection import BoundingBox
+from emotion_music_player import handlers
 from emotion_music_player.emotions import EMOTIONS, Emotion
 from emotion_music_player.evaluation import cli
-from emotion_music_player.recognition import EmotionRecognizer, FaceEmotion
 from emotion_music_player.session import (
     MAX_MOMENTS,
     Moment,
@@ -23,27 +21,11 @@ from emotion_music_player.views import describe_session, render_session
 FRAME = np.full((60, 60, 3), 30, dtype=np.uint8)
 
 
-def face(emotion: Emotion, confidence: float = 0.7) -> FaceEmotion:
-    rest = (1 - confidence) / 6
-    scores = {e: confidence if e is emotion else rest for e in EMOTIONS}
-    return FaceEmotion(BoundingBox(5, 5, 20, 20), EmotionPrediction(scores))
-
-
 def session_of(*emotions: Emotion | None) -> Session:
     session = Session()
     for second, emotion in enumerate(emotions):
         session = session.observe([face(emotion)] if emotion else [], now=100.0 + second)
     return session
-
-
-class FakeRecognizer(EmotionRecognizer):
-    def __init__(self, answer: tuple[FaceEmotion, ...] | Exception) -> None:
-        self.answer = answer
-
-    def recognize(self, image: np.ndarray) -> tuple[FaceEmotion, ...]:
-        if isinstance(self.answer, Exception):
-            raise self.answer
-        return self.answer
 
 
 MIXED = session_of(
@@ -119,19 +101,22 @@ def test_other_files_are_refused(tmp_path: Path) -> None:
 
 
 def test_webcam_frames_extend_the_session() -> None:
-    recognizer = FakeRecognizer((face(Emotion.HAPPY),))
-    session = app.follow(recognizer, Session(), FRAME, now=5.0)
+    recognizer = FakeRecognizer([face(Emotion.HAPPY)])
+    session = handlers.follow(recognizer, Session(), FRAME, now=5.0)
     assert session.counts[Emotion.HAPPY] == 1
-    assert app.follow(recognizer, session, None, now=6.0) is session
+    assert handlers.follow(recognizer, session, None, now=6.0) is session
 
 
 def test_a_failing_frame_keeps_the_session() -> None:
-    assert app.follow(FakeRecognizer(RuntimeError("secret")), MIXED, FRAME, now=5.0) is MIXED
+    assert (
+        handlers.follow(FakeRecognizer(error=RuntimeError("secret")), MIXED, FRAME, now=5.0)
+        is MIXED
+    )
 
 
 def test_saving_tells_where_the_file_is(tmp_path: Path) -> None:
-    assert "nothing to save" in app.save(Session(), tmp_path)
-    message = app.save(MIXED, tmp_path)
+    assert "nothing to save" in handlers.save(Session(), tmp_path)
+    message = handlers.save(MIXED, tmp_path)
     (saved,) = tmp_path.iterdir()
     assert str(saved) in message
 
@@ -139,7 +124,7 @@ def test_saving_tells_where_the_file_is(tmp_path: Path) -> None:
 def test_failed_saving_is_explained(tmp_path: Path) -> None:
     blocked = tmp_path / "file"
     blocked.touch()
-    assert "could not be saved" in app.save(MIXED, blocked)
+    assert "could not be saved" in handlers.save(MIXED, blocked)
 
 
 def test_session_command_draws_the_chart(tmp_path: Path) -> None:

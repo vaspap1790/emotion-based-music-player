@@ -118,6 +118,9 @@ uv run emotion-eval clean    # delete the downloaded test data
 The player reads 73% of uncovered, front-facing FER2013 faces correctly, but only 33% of the acted
 CREMA-D clips, where people reach 59%. Sad and disgust are its weakest emotions.
 
+Bright faces are read better than dark ones, by 5.5 points when both groups are weighted to the same
+mix of emotions. Covered and turned faces show no clear difference.
+
 Results, charts and every single prediction are in
 [`reports/model_evaluation`](reports/model_evaluation).
 
@@ -138,7 +141,9 @@ src/emotion_music_player/
   palette.py         one colour per emotion
   views.py           results as HTML: meters, record sleeve, table
   design.py          theme, with its files in static/
-  app.py             web page and stop button
+  handlers.py        what a photo, a webcam frame or a saved session leads to
+  page.py            layout of the web page
+  app.py             starts the page and waits for its stop button
   downloads.py       pinned, checksum-verified downloads
   benchmark/         model selection: candidates, metrics, runner, charts, CLI
   evaluation/        model evaluation: datasets, runner, summary, photos, charts, CLI
@@ -157,6 +162,8 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
+
+On GitHub, `.github/workflows/checks.yml` runs the same checks on Linux, Windows and macOS.
 
 ## Credits
 

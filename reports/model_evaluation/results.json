@@ -43,6 +43,28 @@
       "high": 0.7277777777777777
     }
   },
+  "faces, same mix of emotions": {
+    "uncovered, facing camera - partly covered": {
+      "value": 0.019569216604965578,
+      "low": -0.019457794502570635,
+      "high": 0.06118263025061592
+    },
+    "uncovered, facing camera - turned 30° or more": {
+      "value": 0.022367652711936303,
+      "low": -0.009552797395606221,
+      "high": 0.05174465615242564
+    },
+    "uncovered, facing camera - turned 45° or more": {
+      "value": 0.03197458830719857,
+      "low": -0.005331454869003313,
+      "high": 0.07242975262705552
+    },
+    "brightest quarter - darkest quarter": {
+      "value": 0.05508763206278677,
+      "low": 0.013325720491480333,
+      "high": 0.09679862487540715
+    }
+  },
   "clips": {
     "method": {
       "one frame": {

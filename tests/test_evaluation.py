@@ -1,12 +1,14 @@
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
+from fakes import prediction
 
 from emotion_music_player.classifier import EmotionPrediction
 from emotion_music_player.detection import BoundingBox
-from emotion_music_player.emotions import EMOTIONS, Emotion
+from emotion_music_player.emotions import Emotion
 from emotion_music_player.evaluation import cli, datasets
 from emotion_music_player.evaluation.datasets import Clip, Intensity, human_score, read_frames
 from emotion_music_player.evaluation.photos import evaluate_photos, expected_emotion, save_annotated
@@ -23,16 +25,12 @@ from emotion_music_player.evaluation.runner import (
 from emotion_music_player.evaluation.summary import (
     NO_FACE,
     accuracy,
+    compare_faces,
     confusion,
     summarise_clips,
     summarise_faces,
 )
 from emotion_music_player.recognition import EmotionRecognizer, FaceEmotion
-
-
-def prediction(emotion: Emotion, confidence: float) -> EmotionPrediction:
-    rest = (1 - confidence) / 6
-    return EmotionPrediction({e: confidence if e is emotion else rest for e in EMOTIONS})
 
 
 class ScriptedRecognizer(EmotionRecognizer):
@@ -180,6 +178,34 @@ def test_face_summary_separates_the_conditions() -> None:
     assert summary["turned 45° or more"].count == 2
     assert summary["uncovered, facing camera"].count == 8
     assert summary["darkest quarter"].count == summary["brightest quarter"].count == 4
+
+
+def lit_face(index: int, truth: Emotion, brightness: float, *, right: bool) -> FaceRecord:
+    predicted = truth if right else Emotion.NEUTRAL
+    return FaceRecord(index, truth, predicted, index % 3 == 0, False, False, brightness)
+
+
+def test_comparison_ignores_a_different_mix_of_emotions() -> None:
+    # Surprise is always read, sadness never, whatever the light. Bright faces show more surprise.
+    emotions = (
+        [Emotion.SURPRISE] * 30
+        + [Emotion.SAD] * 10
+        + [Emotion.SURPRISE, Emotion.SAD, Emotion.SAD, Emotion.SAD] * 10
+    )
+    faces = [
+        lit_face(i, e, 200 if i < 40 else 50, right=e is Emotion.SURPRISE)
+        for i, e in enumerate(emotions)
+    ]
+    faces += [replace(f, turned_30=True, turned_45=True) for f in faces]
+    plain = summarise_faces(faces)
+    assert plain["brightest quarter"].value - plain["darkest quarter"].value == 0.5
+    assert compare_faces(faces)["brightest quarter - darkest quarter"].value == pytest.approx(0)
+
+
+def test_comparison_needs_every_emotion_in_every_group() -> None:
+    faces = [lit_face(i, e, i, right=True) for i, e in enumerate([Emotion.SAD, Emotion.HAPPY] * 2)]
+    with pytest.raises(ValueError, match="has no"):
+        compare_faces(faces)
 
 
 def test_clip_summary_and_confusion() -> None:

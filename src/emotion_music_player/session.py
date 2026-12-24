@@ -9,7 +9,6 @@ from pathlib import Path
 
 from emotion_music_player.classifier import EmotionPrediction
 from emotion_music_player.emotions import EMOTIONS, Emotion
-from emotion_music_player.playlists import MIN_CONFIDENCE
 from emotion_music_player.recognition import FaceEmotion
 
 LONGEST_STEP = 3.0
@@ -28,9 +27,7 @@ class Moment:
     @property
     def emotion(self) -> Emotion | None:
         """The emotion, unless there is no face or the reading is too uncertain to count."""
-        if self.prediction is None or self.prediction.confidence < MIN_CONFIDENCE:
-            return None
-        return self.prediction.label
+        return self.prediction.clear_label() if self.prediction else None
 
 
 @dataclass(frozen=True, slots=True)
