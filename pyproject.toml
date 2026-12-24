@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 emotion-player = "emotion_music_player.app:main"
 emotion-bench = "emotion_music_player.benchmark.cli:main"
+emotion-eval = "emotion_music_player.evaluation.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9.8,<0.10.0"]

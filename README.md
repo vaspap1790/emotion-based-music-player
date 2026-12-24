@@ -89,6 +89,28 @@ Measured on an Apple M3 Pro CPU with 4 threads. Full results and charts are in
 [`reports/model_selection`](reports/model_selection). ViT-Base was trained on FER2013, so part of
 its lead may come from familiarity with the data.
 
+## Model evaluation
+
+Tests the finished player on harder faces, and on example photos named `<emotion>_<condition>.jpg`.
+
+```bash
+uv run emotion-eval run      # download (about 410 MB), predict, summarise, draw charts
+uv run emotion-eval plot     # redo the summary and charts from the saved predictions
+uv run emotion-eval photos   # annotate the photos in examples/evaluation
+uv run emotion-eval clean    # delete the downloaded test data
+```
+
+| Data | What it tests |
+|---|---|
+| FER2013 *PrivateTest* with the [lists of Wang et al.](https://github.com/kaiwang960112/Challenge-condition-FER-dataset) | covered faces, turned heads, light |
+| [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License) | intensity, age, one frame or five, and people's answers for the same clips |
+
+The player reads 73% of uncovered, front-facing FER2013 faces correctly, but only 33% of the acted
+CREMA-D clips, where people reach 59%. Sad and disgust are its weakest emotions.
+
+Results, charts and every single prediction are in
+[`reports/model_evaluation`](reports/model_evaluation).
+
 ## Layout
 
 ```
@@ -108,8 +130,9 @@ src/emotion_music_player/
   app.py             web page and stop button
   downloads.py       pinned, checksum-verified downloads
   benchmark/         model selection: candidates, metrics, runner, charts, CLI
+  evaluation/        model evaluation: datasets, runner, summary, photos, charts, CLI
 tests/               unit tests (no downloads needed)
-examples/            sample photo
+examples/            sample photos and their sources
 reports/             results and charts used in the report
 ```
 

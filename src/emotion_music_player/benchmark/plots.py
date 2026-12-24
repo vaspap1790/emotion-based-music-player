@@ -17,7 +17,8 @@ INK, SECONDARY_INK, GRID, BASELINE = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 DPI = 200
 
 
-def _style(axes: Axes) -> None:
+def style(axes: Axes) -> None:
+    """Give a chart the look shared by all report charts."""
     axes.spines[["top", "right"]].set_visible(False)
     axes.spines[["left", "bottom"]].set_color(BASELINE)
     axes.tick_params(colors=SECONDARY_INK, length=0)
@@ -62,7 +63,7 @@ def plot_tradeoff(report: BenchmarkReport, output: Path) -> None:
     axes.set_ylabel("Accuracy on FER2013 test (%)")
     axes.set_title("Accuracy vs inference time", color=INK, fontsize=11)
     axes.grid(color=GRID, linewidth=0.8)
-    _style(axes)
+    style(axes)
     figure.tight_layout()
     figure.savefig(output, dpi=DPI)
     plt.close(figure)
@@ -86,7 +87,7 @@ def plot_f1_per_emotion(report: BenchmarkReport, output: Path) -> None:
         fontsize=8.5, labelcolor=INK,
     )  # fmt: skip
     axes.grid(axis="y", color=GRID, linewidth=0.8)
-    _style(axes)
+    style(axes)
     figure.tight_layout()
     figure.savefig(output, dpi=DPI)
     plt.close(figure)
