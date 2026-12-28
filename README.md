@@ -24,6 +24,9 @@ only the browser tab leaves it running.
 The script needs no administrator rights. If [uv](https://docs.astral.sh/uv/) is not installed, it
 downloads uv into the `.uv` folder of the project, and uv then installs Python 3.12 and the packages.
 
+If the script does not work, or you prefer to do it yourself, follow the
+[manual setup](#manual-setup---if-one-click-setup-is-not-for-you).
+
 ## Prerequisites
 
 Nothing has to be installed by hand on most computers.
@@ -39,6 +42,82 @@ Nothing has to be installed by hand on most computers.
 | Web browser | Any modern one. A webcam is optional, since photos can also be uploaded. |
 
 No graphics card, account or API key is needed.
+
+## Manual setup - if one click setup is not for you
+
+Run the commands in a terminal: PowerShell on Windows, Terminal on macOS and Linux.
+
+**1. Get the code** and enter its folder. Without Git, choose *Code > Download ZIP* on GitHub,
+extract it and open a terminal in the extracted folder.
+
+```bash
+git clone https://github.com/vaspap1790/emotion-based-music-player.git
+cd emotion-based-music-player
+```
+
+**2. Install the packages**, in one of two ways.
+
+*With uv (recommended: the exact versions the player was tested with).* Install
+[uv](https://docs.astral.sh/uv/getting-started/installation/), then open a new terminal in the
+project folder:
+
+```bash
+uv sync --frozen --no-default-groups
+```
+
+This creates the `.venv` folder and also downloads Python 3.12 if it is missing.
+
+*With pip only.* Install [Python 3.12](https://www.python.org/downloads/) first. On macOS and Linux:
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install .
+```
+
+On Windows:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install .
+```
+
+**3. Start the player** from the project folder. The first start downloads the two models (344 MB)
+into `models` and checks them.
+
+| Installed with | Command |
+|---|---|
+| uv | `uv run --frozen --no-default-groups emotion-player` |
+| pip, macOS and Linux | `.venv/bin/emotion-player` |
+| pip, Windows | `.venv\Scripts\emotion-player` |
+
+**4. Open the page.** It opens by itself; otherwise open the address shown in the terminal, normally
+<http://127.0.0.1:7860>.
+
+**5. Stop it** with *Stop* on the page or Ctrl+C in the terminal. Next time, only step 3 is needed.
+
+| Option | Meaning |
+|---|---|
+| `--port 7861` | Use this port. By default the player takes the first free one from 7860. |
+| `--no-browser` | Do not open the browser. |
+| `--models-dir <folder>` | Keep the models in another folder. |
+
+### If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| `uv` is not found | Open a new terminal, so that it sees the new installation. |
+| `start.sh` or `start.command`: *permission denied* | Run `chmod +x start.sh start.command`, or start it with `sh start.sh`. |
+| *Could not start the page* | The port is in use. Leave out `--port`, or choose another number. |
+| Windows reports a missing DLL | Install the [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe). |
+| *Could not load the models* | Check the connection and start again, or download the models by hand as below. |
+| The packages are broken | Delete the `.venv` folder and repeat step 2. |
+
+To download the models by hand, save these two files in the `models` folder with exactly these names:
+
+| File name | Download |
+|---|---|
+| `vit-face-expression.onnx` | [343 MB, Hugging Face](https://huggingface.co/trpakov/vit-face-expression/resolve/ef0bc6fc34241b6587e7e009e7711357be28c024/onnx/model.onnx) (saved as `model.onnx`: rename it) |
+| `face_detection_yunet_2026may.onnx` | [0.2 MB, OpenCV Zoo](https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2026may.onnx) |
 
 ## Use
 
@@ -57,12 +136,6 @@ never the pictures, to the `sessions` folder. To draw the chart of the report fr
 
 ```bash
 uv run emotion-eval session sessions/<file>.csv   # writes to reports/emotion_distribution
-```
-
-If you already use uv, the scripts are equivalent to:
-
-```bash
-uv run emotion-player   # options: --port 7861, --no-browser, --models-dir models
 ```
 
 The recognition function can also be used from Python (images are BGR, as read by OpenCV):
